@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.3.0
+
+- Train length and layout for every departure, as on the mittog.dk platform screen:
+  - S-tog: length in sections (e.g. 4 of 8), the platform sections the train stops at, and where the wheelchair and bike places are.
+  - Regional trains: unit types, length in metres, and the doors with wheelchair places, bikes, first class and quiet zone.
+- The *Next* and *Following departure* sensors list every remaining stop with its expected time.
+
 ## 1.2.0
 
 - Mittog now has its own icon in Home Assistant (integration page, devices, Add integration).

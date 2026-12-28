@@ -30,8 +30,11 @@ def _catalogue() -> dict[str, Station]:
 
 
 def load_catalogue() -> None:
-    """Read the catalogue; call from an executor before first use on the event loop."""
+    """Read the catalogue and train tables; call from an executor before first use on the event loop."""
+    from .composition import load_tables  # noqa: PLC0415
+
     _catalogue()
+    load_tables()
 
 
 def normalize(code: str) -> str:

@@ -85,7 +85,12 @@ async def async_setup_entry(
 class MittogSensor(MittogEntity, SensorEntity):
     entity_description: MittogSensorDescription
     # The board changes every few seconds; keep the recorder database small.
-    _unrecorded_attributes = frozenset({"departures", "notices", "minutes", "url", "updated"})
+    _unrecorded_attributes = frozenset(
+        {
+            "departures", "notices", "minutes", "url", "updated", "stops", "composition",
+            "units", "wheelchair", "bike", "platform_sections",
+        }
+    )
 
     def __init__(self, coordinator: StationCoordinator, description: MittogSensorDescription) -> None:
         super().__init__(coordinator, description.key)
@@ -113,6 +118,7 @@ class MittogSensor(MittogEntity, SensorEntity):
         attrs: dict[str, Any] = {}
         if (dep := _nth(data, index)) is not None:
             attrs.update(dep.as_dict(data.now))
+            attrs.update(dep.details())
         if index == 0:
             attrs["station"] = stations.name(coordinator.station)
             attrs["station_code"] = coordinator.station

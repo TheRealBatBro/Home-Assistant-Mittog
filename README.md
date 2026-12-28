@@ -233,6 +233,31 @@ Each station (device) gets these entities. Entity IDs follow the device name, e.
 | **Disruption** (*Driftsforstyrrelse*) | On if a shown train is cancelled or at least the threshold late | `cancelled`, `delayed`, `affected` |
 | **Live connection** (*Live-forbindelse*, diagnostic) | On while the live feed is connected | |
 
+### Train length, platform position, wheelchair and bike places
+
+Every departure (in `departures`, and on the *Next* / *Following departure* sensors) also says how long the train is and where its wheelchair and bike places are, as on the mittog.dk platform screen:
+
+| Attribute | S-tog | Regional trains |
+| --- | --- | --- |
+| `units` | Unit types, e.g. `["SA"]` (SA = full unit, SE = half unit) | Unit types, e.g. `["ETS", "ETS"]` |
+| `length` / `max_length` | Length in sections: `4` of `8` (one SA unit) or `8` of `8` (full train) | — |
+| `platform_sections` | Which of the platform's 8 sections the train stops at, numbered as drawn on mittog.dk, e.g. `[5, 6, 7, 8]` | — |
+| `length_m` | — | Train length in metres |
+| `wheelchair` | Platform sections with the wheelchair place, e.g. `[5]` | Door numbers with wheelchair places |
+| `bike` | Platform sections where bikes can board, e.g. `[5, 6, 8]` | Door numbers with bike places |
+
+The *Next* and *Following departure* sensors also carry:
+
+- **`stops`**: every remaining stop with its expected time, e.g. `{"station": "Ølstykke", "time": "2026-12-28T20:34:00+01:00"}`. A stop the train no longer calls at has `"cancelled": true`.
+- **`composition`**: the train section by section from the front (S-tog) or door by door (regional), with `wheelchair`, `bike`, `first_class` and `quiet` (quiet zone) where they apply.
+
+Example: a Markdown card line for the next train:
+
+```yaml
+{% set t = states.sensor.vinge_kobenhavn_h_next_departure.attributes %}
+{{ t.line }} to {{ t.destination }}: {{ t.length }}/{{ t.max_length }} long, stops at platform sections {{ t.platform_sections | join(', ') }}, wheelchair at {{ t.wheelchair | join(', ') }}, bikes at {{ t.bike | join(', ') }}
+```
+
 A train stays on the board for 30 seconds after its expected departure. If mittog.dk sends nothing for 3 minutes, the sensors become *unavailable* until the feed is back. The integration reconnects by itself.
 
 ---

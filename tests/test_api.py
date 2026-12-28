@@ -82,3 +82,55 @@ def test_catalogue() -> None:
     assert stations.name("%HM") == "Hässleholm"
     assert stations.name("NOPE") == "NOPE"
     assert all("stog" in s.services for s in stations.for_service("stog"))
+
+
+def test_stop_times() -> None:
+    board = parse_board(load("stog_vng.json"), "VNG")
+    first = board.departures[0]
+    stops = first.details()["stops"]
+    assert stops[0] == {"station": "Ølstykke", "station_code": "ØL", "time": "2026-09-29T18:49:36+02:00"}
+    assert stops[-1]["station"] == "Klampenborg"
+    assert all(s["station_code"] != "VNG" for s in stops)
+
+
+def test_stog_composition_and_platform_position() -> None:
+    board = parse_board(load("stog_vng.json"), "VNG")
+    towards_kh = board.departures[0].as_dict()
+    # One SA unit = 4 of 8 sections, at the far end of track 1 (as on mittog.dk).
+    assert towards_kh["units"] == ["SA"]
+    assert towards_kh["length"] == 4 and towards_kh["max_length"] == 8
+    assert towards_kh["platform_sections"] == [5, 6, 7, 8]
+    assert towards_kh["wheelchair"] == [5]
+    assert towards_kh["bike"] == [5, 6, 8]
+    composition = board.departures[0].details()["composition"]
+    assert composition[0] == {"unit": "SA", "platform_section": 5, "wheelchair": True, "bike": True}
+    assert composition[2] == {"unit": "SA", "platform_section": 7}
+
+    # Two units make a full-length train: every platform section is used.
+    message = load("stog_vng.json")
+    train = message["data"]["Trains"][0]
+    train["Routes"].append(dict(train["Routes"][0]))
+    full = parse_board(message, "VNG").departures[0].as_dict()
+    assert full["length"] == 8
+    assert full["platform_sections"] == list(range(1, 9))
+    assert full["wheelchair"] == [1]
+    assert full["bike"] == [1, 2, 4, 5, 6, 8]
+
+
+def test_regional_composition() -> None:
+    message = load("tog_kh.json")
+    train = next(t for t in message["data"]["Trains"] if t["PublicTrainId"] == "1116")  # Øresundståg
+    for route in train["Routes"]:
+        route["UnitType"] = "ETS"
+        route["Doors"] = [
+            {"Number": "11", "Services": ["FirstClass", "QuietZone"]},
+            {"Number": "12", "Services": ["PlacesForHandicapped", "BicycleCoaches"]},
+        ]
+    dep = next(d for d in parse_board(message, "KH").departures if d.number == "1116")
+    summary = dep.as_dict()
+    assert summary["units"] == ["ETS", "ETS", "ETS"]
+    assert summary["length_m"] == 236.7
+    assert summary["wheelchair"] == ["12", "12", "12"]
+    assert summary["bike"] == ["12", "12", "12"]
+    assert "length" not in summary and "platform_sections" not in summary
+    assert dep.details()["composition"][0] == {"unit": "ETS", "door": "11", "first_class": True, "quiet": True}

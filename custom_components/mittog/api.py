@@ -22,6 +22,7 @@ from zoneinfo import ZoneInfo
 import aiohttp
 
 from . import stations
+from .composition import Composition, regional_composition, stog_composition
 from .const import (
     HIDDEN_STOP_TYPES,
     LINE_COLORS,
@@ -93,6 +94,9 @@ class Departure:
     cancelled: bool
     direction: str | None
     departed: bool
+    # Remaining stops after this station: (code, expected time, cancelled).
+    stop_times: list[tuple[str, datetime | None, bool]] = field(default_factory=list)
+    composition: Composition = field(default_factory=Composition)
 
     @property
     def delay_minutes(self) -> int:
@@ -133,7 +137,23 @@ class Departure:
             data["original_track"] = self.original_track
         if now is not None:
             data["minutes"] = max(0, int((self.expected - now).total_seconds() // 60))
+        data.update(self.composition.summary())
         return data
+
+    def details(self) -> dict[str, Any]:
+        """The long part, only for the next and following departure sensors."""
+        return {
+            "stops": [
+                {
+                    "station": stations.name(code),
+                    "station_code": code,
+                    "time": time.isoformat() if time else None,
+                    **({"cancelled": True} if cancelled else {}),
+                }
+                for code, time, cancelled in self.stop_times
+            ],
+            "composition": self.composition.as_dict(),
+        }
 
 
 @dataclass(slots=True)
@@ -194,6 +214,7 @@ def parse_departure(train: dict[str, Any], station: str) -> Departure | None:
     routes = train.get("Routes") or []
     destinations: list[str] = []
     stops: list[str] = []
+    stop_times: list[tuple[str, datetime | None, bool]] = []
     via = None
     for route in routes:
         dest = route.get("DestinationStationId")
@@ -204,18 +225,33 @@ def parse_departure(train: dict[str, Any], station: str) -> Departure | None:
             code = stop.get("StationId")
             if code and stations.normalize(code) not in stops:
                 stops.append(stations.normalize(code))
+                stop_times.append(
+                    (stations.normalize(code), parse_time(stop.get("ExpectedDateTime")), bool(stop.get("IsCancelled")))
+                )
     if not destinations:
         destinations = [stations.normalize(c) for c in train.get("TargetStation") or []]
     here = stations.normalize(station)
     if destinations and all(dest == here for dest in destinations):
         return None  # terminates here: an arrival, not a departure
     stops = [code for code in stops if code != here]
+    stop_times = [stop for stop in stop_times if stop[0] != here]
 
     cancelled = train.get("IsCancelledDeparture")
     if not isinstance(cancelled, bool):
         cancelled = bool(train.get("IsCancelled"))
     direction = train.get("DepartureDirection")
+    direction = direction if direction in ("UP", "DOWN") else None
     line, color, operator = _line(train)
+    track = train.get("TrackCurrent") or None
+    if product == "STRAIN":
+        # The way mittog.dk works out which end of the platform a train enters from.
+        arr = parse_time(train.get("ScheduleTimeArrival"))
+        arrival = direction
+        if direction and arr is not None and arr == scheduled:
+            arrival = "DOWN" if direction == "UP" else "UP"
+        composition = stog_composition(routes, here, track, arrival, direction)
+    else:
+        composition = regional_composition(str(train.get("TOC") or ""), routes)
     return Departure(
         train_id=str(train.get("TrainId") or ""),
         number=str(train.get("PublicTrainId") or train.get("TrainId") or ""),
@@ -226,13 +262,15 @@ def parse_departure(train: dict[str, Any], station: str) -> Departure | None:
         destinations=destinations,
         stops=stops,
         via=via,
-        track=train.get("TrackCurrent") or None,
+        track=track,
         original_track=train.get("TrackOriginal") or None,
         scheduled=scheduled,
         expected=expected,
         cancelled=cancelled,
-        direction=direction if direction in ("UP", "DOWN") else None,
+        direction=direction,
         departed=parse_time(train.get("TrainDeparted")) is not None,
+        stop_times=stop_times,
+        composition=composition,
     )
 
 
