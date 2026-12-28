@@ -57,7 +57,10 @@ async def test_two_directions_one_socket(hass: HomeAssistant) -> None:
     assert len(state.attributes["composition"]) == 4
     assert state.attributes["stops"][0]["station"] == "Ølstykke"
     assert state.attributes["departures"][0]["length"] == 4
-    assert "stops" not in state.attributes["departures"][0]
+    # Every departure in the list carries the full details, not only the next two.
+    for dep in state.attributes["departures"]:
+        assert dep["stops"] and len(dep["composition"]) == 4
+    assert state.attributes["departures"][2]["stops"][-1]["station"] == "Svanemøllen"
     # The train turning back at Svanemøllen is going the same way, so it counts.
     assert [d["destination"] for d in state.attributes["departures"]] == [
         "Klampenborg",

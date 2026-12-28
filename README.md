@@ -246,7 +246,7 @@ Every departure (in `departures`, and on the *Next* / *Following departure* sens
 | `wheelchair` | Platform sections with the wheelchair place, e.g. `[5]` | Door numbers with wheelchair places |
 | `bike` | Platform sections where bikes can board, e.g. `[5, 6, 8]` | Door numbers with bike places |
 
-The *Next* and *Following departure* sensors also carry:
+Each departure in `departures`, and the *Next* and *Following departure* sensors, also carry:
 
 - **`stops`**: every remaining stop with its expected time, e.g. `{"station": "Ølstykke", "time": "2026-12-28T20:34:00+01:00"}`. A stop the train no longer calls at has `"cancelled": true`.
 - **`composition`**: the train section by section from the front (S-tog) or door by door (regional), with `wheelchair`, `bike`, `first_class` and `quiet` (quiet zone) where they apply.

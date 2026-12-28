@@ -124,7 +124,8 @@ class MittogSensor(MittogEntity, SensorEntity):
             attrs["station_code"] = coordinator.station
             attrs["direction"] = coordinator.direction
             attrs["towards"] = [stations.name(c) for c in sorted(coordinator.towards)]
-            attrs["departures"] = [d.as_dict(data.now) for d in data.departures]
+            # Every kept departure gets the full picture: stops with times and composition.
+            attrs["departures"] = [{**d.as_dict(data.now), **d.details()} for d in data.departures]
             attrs["updated"] = data.updated.isoformat() if data.updated else None
             attrs["url"] = web_url(coordinator.service, coordinator.station)
         return attrs

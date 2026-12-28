@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.4.0
+
+- Every departure in the `departures` list (up to *Departures to keep*, default 10) now has the full stop list with times and the train layout (`stops`, `composition`), not only the next and following departure.
+
 ## 1.3.0
 
 - Train length and layout for every departure, as on the mittog.dk platform screen:
